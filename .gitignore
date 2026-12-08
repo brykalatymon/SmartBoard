@@ -1,0 +1,9 @@
+# PlatformIO
+.pio/
+.vscode/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
