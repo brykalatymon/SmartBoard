@@ -47,7 +47,7 @@ Libraries: `adafruit/RTClib`, `adafruit/Adafruit MPR121`, plus the built-in `Wir
 | `Task_SDWriter` | `xTaskCreatePinnedToCore(…, 1, …, 1)` | 1 | 1 | 4 KB | `xQueueReceive`, 100 ms timeout |
 | IDLE0 / IDLE1 | FreeRTOS | 0 / 1 | 0 | – | – |
 
-WiFi and Bluetooth are not started, so Core 0 is almost idle and the `esp_timer` task gets it to itself.
+WiFi and Bluetooth are not started, leaving Core 0 largely idle for the `esp_timer` task.
 
 **Valve dose timing.** The two valve timers are created with `dispatch_method = ESP_TIMER_TASK`. When a dose ends, the hardware timer interrupt wakes the `esp_timer` task. That task has a higher priority than any application task and runs on the other core, so the valve closes on schedule even if Core 1 is in the middle of an SD flush or a long serial print. The callbacks only drive the pin low and clear an `isOpen` flag. Opening a valve again while it is already open first stops the timer and then restarts it, so the dose is measured from the most recent lick.
 
@@ -55,7 +55,7 @@ WiFi and Bluetooth are not started, so Core 0 is almost idle and the `esp_timer`
 1. Reads the system clock (no I²C traffic).
 2. Formats one CSV line into a fixed 128-byte `LogMsg` on the stack (no heap allocation).
 3. Prints the line to USB serial.
-4. If a session is running, calls `xQueueSend(xSdQueue, &msg, 0)`. The queue stores a copy, so the stack buffer can be reused immediately. With a timeout of 0 the call never blocks; on overflow a warning is printed and the loop carries on.
+4. If a session is running, calls `xQueueSend(xSdQueue, &msg, 0)`. The queue stores a copy, so the stack buffer can be reused immediately. With a timeout of 0 the call never blocks; on overflow a warning is printed and execution continues.
 
 `Task_SDWriter` is the only task that writes to the open file. It flushes as soon as the queue is empty, and at least every 5 s during a long burst. This bounds data loss on a power cut to the last few seconds, without flushing after every line.
 
@@ -82,7 +82,7 @@ Defaults are set at the top of `src/main.cpp`:
 
 ## Serial CLI (115200 baud)
 
-On boot the board prints a self-test report: RTC, MPR121, SD card and RFID UART. It then shows the `CAGE>` prompt. When a log line arrives while you are typing a command, the prompt line is erased, the log line is printed, and the prompt is redrawn together with what you had typed so far. A plain `\r` redraw is used because the PlatformIO serial monitor does not support ANSI split-screen sequences.
+On boot the board prints a self-test report: RTC, MPR121, SD card and RFID UART. It then shows the `CAGE>` prompt. When a log line arrives during command entry, the prompt line is cleared, the log line is printed, and the prompt is redrawn with the partially entered command. A plain `\r` redraw is used because the PlatformIO serial monitor does not support ANSI split-screen sequences.
 
 | Command | Action |
 |---|---|
